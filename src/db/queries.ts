@@ -1,7 +1,6 @@
-import { and, desc, eq, gte, ilike, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { ensureBootstrap } from "@/db/bootstrap";
 import {
   cartItems,
   categories,
@@ -13,42 +12,38 @@ import {
   wishlistItems,
 } from "@/db/schema";
 import { FREE_SHIPPING_THRESHOLD, PROMOS, SHIPPING_FEE } from "@/lib/format";
+import { ensureSeeded } from "@/lib/seed";
 
+/** Fields every product card on the site needs. */
 const productColumns = {
   id: products.id,
   slug: products.slug,
   title: products.title,
   brand: products.brand,
   price: products.price,
-  oldPrice: products.oldPrice,
-  rating: products.rating,
-  reviewCount: products.reviewCount,
-  image: products.image,
+  listPrice: products.listPrice,
+  images: products.images,
+  ratingAvg: products.ratingAvg,
+  ratingCount: products.ratingCount,
   stock: products.stock,
-  sold: products.sold,
-  featured: products.featured,
-  fastShipping: products.fastShipping,
-  createdAt: products.createdAt,
+  express: products.express,
+  isDeal: products.isDeal,
 };
 
-export interface ProductListItem {
+export type ProductListItem = {
   id: number;
   slug: string;
   title: string;
-  brand: string | null;
+  brand: string;
   price: number;
-  oldPrice: number | null;
-  rating: number;
-  reviewCount: number;
-  image: string;
+  listPrice: number | null;
+  images: string[];
+  ratingAvg: number;
+  ratingCount: number;
   stock: number;
-  sold: number;
-  featured: boolean;
-  fastShipping: boolean;
-  createdAt: Date;
-  categorySlug: string | null;
-  categoryName: string | null;
-}
+  express: boolean;
+  isDeal: boolean;
+};
 
 export interface ProductFilter {
   q?: string;
@@ -66,7 +61,7 @@ export interface ProductFilter {
 }
 
 function buildConditions(filter: ProductFilter): SQL[] {
-  const conditions: SQL[] = [];
+  const conditions: SQL[] = [eq(products.active, true)];
   const q = filter.q?.trim();
   if (q) {
     const like = `%${q}%`;
@@ -82,8 +77,10 @@ function buildConditions(filter: ProductFilter): SQL[] {
   if (filter.brand) conditions.push(eq(products.brand, filter.brand));
   if (typeof filter.minPrice === "number") conditions.push(gte(products.price, filter.minPrice));
   if (typeof filter.maxPrice === "number") conditions.push(lte(products.price, filter.maxPrice));
-  if (typeof filter.minRating === "number") conditions.push(gte(products.rating, filter.minRating));
-  if (filter.featured) conditions.push(eq(products.featured, true));
+  if (typeof filter.minRating === "number") {
+    conditions.push(gte(products.ratingAvg, filter.minRating));
+  }
+  if (filter.featured) conditions.push(eq(products.isDeal, true));
   if (filter.inStock) conditions.push(sql`${products.stock} > 0`);
   if (filter.excludeId) conditions.push(sql`${products.id} <> ${filter.excludeId}`);
   return conditions;
@@ -92,37 +89,33 @@ function buildConditions(filter: ProductFilter): SQL[] {
 function buildOrderBy(sort?: string) {
   switch (sort) {
     case "price-asc":
-      return [sql`${products.price} asc`];
+      return [asc(products.price)];
     case "price-desc":
-      return [sql`${products.price} desc`];
+      return [desc(products.price)];
     case "rating":
-      return [desc(products.rating), desc(products.reviewCount)];
+      return [desc(products.ratingAvg), desc(products.ratingCount)];
     case "newest":
-      return [desc(products.id)];
+      return [desc(products.createdAt)];
     case "bestselling":
-      return [desc(products.sold)];
+      return [desc(products.soldCount)];
     case "discount":
       return [
-        sql`case when ${products.oldPrice} is null then 0 else (${products.oldPrice} - ${products.price}) / ${products.oldPrice} end desc`,
+        sql`case when ${products.listPrice} is null then 0 else (${products.listPrice}::real - ${products.price}) / ${products.listPrice} end desc`,
       ];
     default:
-      return [desc(products.featured), desc(products.sold)];
+      return [desc(products.isDeal), desc(products.soldCount)];
   }
 }
 
 export async function searchProducts(filter: ProductFilter = {}) {
-  await ensureBootstrap();
+  await ensureSeeded();
   const conditions = buildConditions(filter);
-  const where = conditions.length > 0 ? and(...conditions) : undefined;
+  const where = and(...conditions);
   const limit = filter.limit ?? 12;
   const offset = filter.offset ?? 0;
 
   const rows = await db
-    .select({
-      ...productColumns,
-      categorySlug: categories.slug,
-      categoryName: categories.name,
-    })
+    .select(productColumns)
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
     .where(where)
@@ -140,74 +133,72 @@ export async function searchProducts(filter: ProductFilter = {}) {
 }
 
 export async function listCategories() {
-  await ensureBootstrap();
-  const rows = await db
+  await ensureSeeded();
+  return db
     .select({
       id: categories.id,
       name: categories.name,
       slug: categories.slug,
       tagline: categories.tagline,
       image: categories.image,
-      count: sql<number>`(select count(*)::int from products where category_id = ${categories.id})`,
+      count: sql<number>`(select count(*)::int from products where products.category_id = ${categories.id} and products.active = true)`,
     })
     .from(categories)
-    .orderBy(categories.sortOrder);
-  return rows;
+    .orderBy(asc(categories.sort), asc(categories.id));
 }
 
 export async function listBrands(category?: string) {
-  await ensureBootstrap();
-  const conditions: SQL[] = [isNotNull(products.brand)];
+  await ensureSeeded();
+  const conditions: SQL[] = [eq(products.active, true)];
   if (category) conditions.push(eq(categories.slug, category));
   const rows = await db
     .selectDistinct({ brand: products.brand })
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
     .where(and(...conditions));
-  return rows.map((row) => row.brand).filter(Boolean) as string[];
-}
-
-export async function getProductBySlug(slug: string) {
-  await ensureBootstrap();
-  const rows = await db
-    .select({
-      ...productColumns,
-      description: products.description,
-      bullets: products.bullets,
-      gallery: products.gallery,
-      categoryId: products.categoryId,
-      categorySlug: categories.slug,
-      categoryName: categories.name,
-    })
-    .from(products)
-    .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(eq(products.slug, slug))
-    .limit(1);
-  return rows[0] ?? null;
+  return rows
+    .map((row) => row.brand)
+    .filter((brand): brand is string => Boolean(brand))
+    .sort((a, b) => a.localeCompare(b, "ar"));
 }
 
 export async function getProductById(id: number) {
-  await ensureBootstrap();
-  const rows = await db.select().from(products).where(eq(products.id, id)).limit(1);
-  return rows[0] ?? null;
+  await ensureSeeded();
+  const rows = await db
+    .select({ product: products, categoryName: categories.name, categorySlug: categories.slug })
+    .from(products)
+    .leftJoin(categories, eq(categories.id, products.categoryId))
+    .where(eq(products.id, id))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  return { ...row.product, categoryName: row.categoryName, categorySlug: row.categorySlug };
 }
 
 export async function listReviews(productId: number) {
-  await ensureBootstrap();
+  await ensureSeeded();
   return db
     .select({
       id: reviews.id,
-      author: reviews.author,
+      userId: reviews.userId,
+      author: users.name,
       rating: reviews.rating,
       title: reviews.title,
       body: reviews.body,
-      verified: reviews.verified,
+      verified: sql<boolean>`exists (
+        select 1 from order_items oi
+        inner join orders o on o.id = oi.order_id
+        where oi.product_id = ${reviews.productId}
+          and o.user_id = ${reviews.userId}
+          and o.status <> 'cancelled'
+      )`,
       createdAt: reviews.createdAt,
     })
     .from(reviews)
+    .innerJoin(users, eq(users.id, reviews.userId))
     .where(eq(reviews.productId, productId))
     .orderBy(desc(reviews.createdAt))
-    .limit(50);
+    .limit(60);
 }
 
 export interface CartLine {
@@ -215,16 +206,20 @@ export interface CartLine {
   productId: number;
   slug: string;
   title: string;
-  brand: string | null;
+  brand: string;
   image: string;
   price: number;
-  oldPrice: number | null;
+  listPrice: number | null;
   stock: number;
   quantity: number;
 }
 
-export async function getCart(sessionId: string | null): Promise<{ items: CartLine[]; count: number; subtotal: number }> {
-  await ensureBootstrap();
+export async function getCart(sessionId: string | null): Promise<{
+  items: CartLine[];
+  count: number;
+  subtotal: number;
+}> {
+  await ensureSeeded();
   if (!sessionId) return { items: [], count: 0, subtotal: 0 };
   const rows = await db
     .select({
@@ -233,18 +228,30 @@ export async function getCart(sessionId: string | null): Promise<{ items: CartLi
       slug: products.slug,
       title: products.title,
       brand: products.brand,
-      image: products.image,
+      images: products.images,
       price: products.price,
-      oldPrice: products.oldPrice,
+      listPrice: products.listPrice,
       stock: products.stock,
       quantity: cartItems.quantity,
     })
     .from(cartItems)
     .innerJoin(products, eq(products.id, cartItems.productId))
-    .where(eq(cartItems.sessionId, sessionId))
-    .orderBy(desc(cartItems.id));
+    .where(eq(cartItems.ownerKey, sessionId))
+    .orderBy(asc(cartItems.id));
 
-  const items = rows as CartLine[];
+  const items: CartLine[] = rows.map((row) => ({
+    id: row.id,
+    productId: row.productId,
+    slug: row.slug,
+    title: row.title,
+    brand: row.brand,
+    image: row.images[0] ?? "",
+    price: row.price,
+    listPrice: row.listPrice,
+    stock: row.stock,
+    quantity: row.quantity,
+  }));
+
   return {
     items,
     count: items.reduce((sum, item) => sum + item.quantity, 0),
@@ -252,197 +259,73 @@ export async function getCart(sessionId: string | null): Promise<{ items: CartLi
   };
 }
 
-export async function getWishlist(sessionId: string | null) {
-  await ensureBootstrap();
-  if (!sessionId) return [];
+export async function getWishlist(sessionId: string | null): Promise<ProductListItem[]> {
+  await ensureSeeded();
+  const userId = sessionId?.startsWith("u:") ? Number(sessionId.slice(2)) : NaN;
+  if (!Number.isInteger(userId) || userId <= 0) return [];
   const rows = await db
-    .select({
-      ...productColumns,
-      categorySlug: categories.slug,
-      categoryName: categories.name,
-    })
+    .select(productColumns)
     .from(wishlistItems)
     .innerJoin(products, eq(products.id, wishlistItems.productId))
-    .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(eq(wishlistItems.sessionId, sessionId))
-    .orderBy(desc(wishlistItems.id));
+    .where(eq(wishlistItems.userId, userId))
+    .orderBy(desc(wishlistItems.createdAt));
   return rows as ProductListItem[];
 }
 
 export function computeTotals(subtotal: number, promoCode?: string | null) {
   const baseShipping = subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
   const promo = promoCode ? PROMOS[promoCode.trim().toUpperCase()] : undefined;
-  const discount = promo?.type === "percent" ? Math.round(subtotal * promo.value) / 100 : 0;
+  const discount = promo?.type === "percent" ? Math.round((subtotal * promo.value) / 100) : 0;
   const shipping = promo?.type === "shipping" ? 0 : baseShipping;
-  const total = Math.max(0, Math.round((subtotal - discount + shipping) * 100) / 100);
   return {
-    subtotal: Math.round(subtotal * 100) / 100,
-    shipping: Math.round(shipping * 100) / 100,
-    discount: Math.round(discount * 100) / 100,
-    total,
+    subtotal,
+    shipping,
+    discount,
+    total: Math.max(0, subtotal - discount + shipping),
     promoValid: Boolean(promo),
     promoLabel: promo?.label ?? null,
   };
 }
 
-export interface CheckoutInput {
-  sessionId: string;
-  userId: number | null;
-  customer: {
-    fullName: string;
-    email?: string | null;
-    phone: string;
-    city: string;
-    address: string;
-    notes?: string | null;
-  };
-  paymentMethod: "cod" | "card";
-  promoCode?: string | null;
-}
-
-export async function createOrder(input: CheckoutInput) {
-  await ensureBootstrap();
-  const cart = await getCart(input.sessionId);
-  if (cart.items.length === 0) throw new Error("EMPTY_CART");
-
-  for (const line of cart.items) {
-    if (line.stock < line.quantity) throw new Error(`OUT_OF_STOCK:${line.title}`);
-  }
-
-  const totals = computeTotals(cart.subtotal, input.promoCode);
-  const reference = `SQ-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 900 + 100)}`;
-
-  return db.transaction(async (tx) => {
-    const [order] = await tx
-      .insert(orders)
-      .values({
-        reference,
-        userId: input.userId,
-        fullName: input.customer.fullName,
-        email: input.customer.email ?? null,
-        phone: input.customer.phone,
-        city: input.customer.city,
-        address: input.customer.address,
-        notes: input.customer.notes ?? null,
-        paymentMethod: input.paymentMethod,
-        subtotal: totals.subtotal,
-        shipping: totals.shipping,
-        discount: totals.discount,
-        total: totals.total,
-        status: "pending",
-      })
-      .returning();
-
-    await tx.insert(orderItems).values(
-      cart.items.map((line) => ({
-        orderId: order.id,
-        productId: line.productId,
-        title: line.title,
-        image: line.image,
-        price: line.price,
-        quantity: line.quantity,
-      })),
-    );
-
-    for (const line of cart.items) {
-      await tx
-        .update(products)
-        .set({
-          stock: sql`greatest(0, ${products.stock} - ${line.quantity})`,
-          sold: sql`${products.sold} + ${line.quantity}`,
-        })
-        .where(eq(products.id, line.productId));
-    }
-
-    await tx.delete(cartItems).where(eq(cartItems.sessionId, input.sessionId));
-
-    return order;
-  });
-}
-
-export async function listOrdersForUser(userId: number) {
-  await ensureBootstrap();
-  return db
-    .select()
-    .from(orders)
-    .where(eq(orders.userId, userId))
-    .orderBy(desc(orders.id));
-}
-
-export async function listOrdersWithItems(userId: number) {
-  await ensureBootstrap();
-  const rows = await db.select().from(orders).where(eq(orders.userId, userId)).orderBy(desc(orders.id));
-  const ids = rows.map((row) => row.id);
-  const items = ids.length
-    ? await db.select().from(orderItems).where(inArray(orderItems.orderId, ids)).orderBy(orderItems.id)
-    : [];
-  return rows.map((order) => ({
-    ...order,
-    items: items.filter((item) => item.orderId === order.id),
-  }));
-}
-
 export async function getOrderWithItems(orderId: number) {
-  await ensureBootstrap();
+  await ensureSeeded();
   const rows = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (rows.length === 0) return null;
   const items = await db
     .select()
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId))
-    .orderBy(orderItems.id);
+    .orderBy(asc(orderItems.id));
   return { order: rows[0], items };
 }
 
+/** Orders in the shape the admin table renders. */
 export async function listAllOrders(limit = 50) {
-  await ensureBootstrap();
+  await ensureSeeded();
   const rows = await db.select().from(orders).orderBy(desc(orders.id)).limit(limit);
   const ids = rows.map((row) => row.id);
   const items = ids.length
     ? await db.select().from(orderItems).where(inArray(orderItems.orderId, ids))
     : [];
   return rows.map((order) => ({
-    ...order,
+    id: order.id,
+    reference: order.number,
+    fullName: order.shipName,
+    phone: order.shipPhone,
+    city: order.shipCity,
+    email: null as string | null,
+    total: order.total,
+    paymentMethod: order.paymentMethod,
+    status: order.status,
+    createdAt: order.createdAt,
     itemCount: items
       .filter((item) => item.orderId === order.id)
       .reduce((sum, item) => sum + item.quantity, 0),
   }));
 }
 
-export async function updateOrderStatus(orderId: number, status: string) {
-  await ensureBootstrap();
-  const [row] = await db.update(orders).set({ status }).where(eq(orders.id, orderId)).returning();
-  return row ?? null;
-}
-
-export async function addReview(input: {
-  productId: number;
-  userId: number | null;
-  author: string;
-  rating: number;
-  title?: string | null;
-  body: string;
-}) {
-  await ensureBootstrap();
-  await db.insert(reviews).values({
-    productId: input.productId,
-    userId: input.userId,
-    author: input.author,
-    rating: input.rating,
-    title: input.title ?? null,
-    body: input.body,
-    verified: Boolean(input.userId),
-  });
-  await db.execute(sql`
-    update products p set
-      rating = coalesce((select round(avg(r.rating)::numeric, 2) from reviews r where r.product_id = p.id), 0),
-      review_count = (select count(*)::int from reviews r where r.product_id = p.id)
-    where p.id = ${input.productId}
-  `);
-}
-
 export async function getAdminStats() {
-  await ensureBootstrap();
+  await ensureSeeded();
   const [orderAgg] = await db
     .select({
       ordersCount: sql<number>`count(*)::int`,
@@ -473,88 +356,65 @@ export async function getAdminStats() {
     .from(orders)
     .groupBy(orders.status);
 
-  const dailyResult = await db.execute(sql`
-    select to_char(date_trunc('day', created_at), 'YYYY-MM-DD') as day,
-           count(*)::int as orders,
-           coalesce(sum(total), 0)::float as revenue
-    from orders
-    where created_at >= now() - interval '14 days'
-    group by 1
-    order by 1
-  `);
-  const dailyRows = (
-    Array.isArray(dailyResult) ? dailyResult : (dailyResult as { rows?: unknown[] }).rows ?? []
-  ) as Array<{ day: string; orders: number; revenue: number }>;
-
   const topProducts = await db
     .select({
       id: products.id,
       title: products.title,
       slug: products.slug,
-      sold: products.sold,
+      sold: products.soldCount,
       stock: products.stock,
       price: products.price,
-      image: products.image,
+      images: products.images,
     })
     .from(products)
-    .orderBy(desc(products.sold))
+    .orderBy(desc(products.soldCount))
     .limit(6);
 
   return {
-    ordersCount: orderAgg.ordersCount,
-    revenue: orderAgg.revenue,
-    productsCount: productAgg.productsCount,
-    lowStock: productAgg.lowStock,
-    outOfStock: productAgg.outOfStock,
-    customers: customerAgg.customers,
-    reviewsCount: reviewAgg.total,
+    ...orderAgg,
+    ...productAgg,
+    ...customerAgg,
+    reviewsCount: reviewAgg?.total ?? 0,
     statusRows,
-    daily: dailyRows,
     topProducts,
   };
 }
 
-export async function listProductsAdmin(filter: { q?: string; limit?: number; offset?: number } = {}) {
-  await ensureBootstrap();
+export async function updateOrderStatus(orderId: number, status: string) {
+  await ensureSeeded();
+  const [row] = await db
+    .update(orders)
+    .set({ status })
+    .where(eq(orders.id, orderId))
+    .returning();
+  return row ?? null;
+}
+
+export async function listProductsAdmin(
+  filter: { q?: string; limit?: number; offset?: number } = {},
+) {
+  await ensureSeeded();
   const conditions: SQL[] = [];
   if (filter.q) {
     const like = `%${filter.q}%`;
     conditions.push(or(ilike(products.title, like), ilike(products.brand, like))!);
   }
-  const where = conditions.length ? and(...conditions) : undefined;
-  const rows = await db
+  return db
     .select({
       ...productColumns,
       description: products.description,
-      bullets: products.bullets,
-      gallery: products.gallery,
+      features: products.features,
+      specs: products.specs,
       categoryId: products.categoryId,
       categorySlug: categories.slug,
       categoryName: categories.name,
+      active: products.active,
+      createdAt: products.createdAt,
     })
     .from(products)
     .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(where)
+    .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(products.id))
     .limit(filter.limit ?? 200)
     .offset(filter.offset ?? 0);
-  return rows;
-}
-
-export async function getHomeData() {
-  await ensureBootstrap();
-  const [featured, deals, bestSellers, newArrivals, cats] = await Promise.all([
-    searchProducts({ featured: true, sort: "bestselling", limit: 8 }),
-    searchProducts({ sort: "discount", inStock: true, limit: 8 }),
-    searchProducts({ sort: "bestselling", limit: 8 }),
-    searchProducts({ sort: "newest", limit: 8 }),
-    listCategories(),
-  ]);
-  return {
-    featured: featured.items,
-    deals: deals.items,
-    bestSellers: bestSellers.items,
-    newArrivals: newArrivals.items,
-    categories: cats,
-  };
 }
