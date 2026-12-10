@@ -82,10 +82,10 @@ export default function CatalogFilters({
     router.push(buildQuery({ ...state, ...patch, page: undefined }));
 
   const priceRanges = [
-    { label: "أقل من 100 ر.س", min: "", max: "100" },
-    { label: "100 - 500 ر.س", min: "100", max: "500" },
-    { label: "500 - 1500 ر.س", min: "500", max: "1500" },
-    { label: "أكثر من 1500 ر.س", min: "1500", max: "" },
+    { label: "أقل من 1,000 ج.س", min: "", max: "1000" },
+    { label: "1,000 - 5,000 ج.س", min: "1000", max: "5000" },
+    { label: "5,000 - 15,000 ج.س", min: "5000", max: "15000" },
+    { label: "أكثر من 15,000 ج.س", min: "15000", max: "" },
   ];
 
   const hasActive =
@@ -131,7 +131,7 @@ export default function CatalogFilters({
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-extrabold text-ink-900">السعر</h3>
+        <h3 className="mb-2 text-sm font-extrabold text-ink-900">السعر (ج.س)</h3>
         <ul className="mb-3 space-y-1">
           {priceRanges.map((range) => {
             const active = state.minPrice === range.min && state.maxPrice === range.max;
