@@ -150,3 +150,6 @@ export async function ensureSchema() {
     }
   });
 }
+
+/** Older name for ensureSchema, still imported by some API routes. */
+export const ensureBootstrap = ensureSchema;
