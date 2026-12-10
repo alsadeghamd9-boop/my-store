@@ -1,7 +1,7 @@
 export const STORE_NAME = "قافلة";
-export const CURRENCY = "ر.س";
+export const CURRENCY = "ج.س";
 
-/** All money values are integers in halalas (1 SAR = 100). */
+/** All money values are integers in piasters (1 SDG = 100). */
 export const FREE_SHIPPING_THRESHOLD = 20000;
 export const SHIPPING_FEE = 1900;
 export const MAX_QTY = 10;
@@ -33,25 +33,26 @@ export function isOrderStatus(value: unknown): value is OrderStatus {
   return typeof value === "string" && (ORDER_STATUSES as readonly string[]).includes(value);
 }
 
+/** Sudanese cities and towns the store delivers to. */
 export const CITIES = [
-  "الرياض",
-  "جدة",
-  "مكة المكرمة",
-  "المدينة المنورة",
-  "الدمام",
-  "الخبر",
-  "الظهران",
-  "الطائف",
-  "أبها",
-  "خميس مشيط",
-  "تبوك",
-  "بريدة",
-  "حائل",
-  "جازان",
-  "نجران",
-  "ينبع",
-  "الجبيل",
-  "الأحساء",
+  "الخرطوم",
+  "أم درمان",
+  "الخرطوم بحري",
+  "شندي",
+  "عطبرة",
+  "بورتسودان",
+  "ود مدني",
+  "كسلا",
+  "القضارف",
+  "الأبيض",
+  "نيالا",
+  "الفاشر",
+  "دنقلا",
+  "سنار",
+  "كوستي",
+  "الدمازين",
+  "سواكن",
+  "حلفا الجديدة",
 ];
 
 export const SORT_OPTIONS = [
