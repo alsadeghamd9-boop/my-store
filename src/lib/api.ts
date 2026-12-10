@@ -63,3 +63,24 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
 }
 
 export const BAD_REQUEST = "تعذّر قراءة الطلب. حدّث الصفحة وحاول مرة أخرى.";
+
+/**
+ * Backwards-compatible helpers used across the API routes.
+ * `str`/`int` replaced the older `toStringValue`/`toNumber` names, but several
+ * routes still import the old ones, which broke the production build.
+ */
+export function toStringValue(value: unknown) {
+  return str(value);
+}
+
+export function toNumber(value: unknown): number | null {
+  return int(value);
+}
+
+export function slugify(value: unknown) {
+  const base = str(value, 200)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || "item";
+}
