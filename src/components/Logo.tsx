@@ -5,7 +5,7 @@ export default function Logo({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/"
-      aria-label="قافلة — الصفحة الرئيسية"
+      aria-label="متجر SD — الصفحة الرئيسية"
       className={`inline-flex shrink-0 items-center gap-2 rounded-lg text-white ${className}`}
     >
       <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
@@ -19,7 +19,7 @@ export default function Logo({ className = "" }: { className?: string }) {
         />
         <circle cx="25.5" cy="10.5" r="2.4" fill="#0b2a2f" />
       </svg>
-      <span className="font-display text-2xl leading-none font-extrabold tracking-tight">قافلة</span>
+      <span className="font-display text-2xl leading-none font-extrabold tracking-tight">متجر SD</span>
     </Link>
   );
 }
