@@ -3,26 +3,26 @@ const priceFmt = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 2,
 });
 const countFmt = new Intl.NumberFormat("en-US");
-const dateFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+const dateFmt = new Intl.DateTimeFormat("ar-SD-u-ca-gregory-nu-latn", {
   day: "numeric",
   month: "long",
   year: "numeric",
-  timeZone: "Asia/Riyadh",
+  timeZone: "Africa/Khartoum",
 });
-const dayFmt = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+const dayFmt = new Intl.DateTimeFormat("ar-SD-u-ca-gregory-nu-latn", {
   weekday: "long",
   day: "numeric",
   month: "long",
-  timeZone: "Asia/Riyadh",
+  timeZone: "Africa/Khartoum",
 });
 
 /** 129900 -> "1,299.00" */
-export function formatPrice(halalas: number) {
-  return priceFmt.format(halalas / 100);
+export function formatPrice(piasters: number) {
+  return priceFmt.format(piasters / 100);
 }
 
-export function splitPrice(halalas: number) {
-  const [whole, frac] = formatPrice(halalas).split(".");
+export function splitPrice(piasters: number) {
+  const [whole, frac] = formatPrice(piasters).split(".");
   return { whole, frac: frac ?? "00" };
 }
 
@@ -102,10 +102,10 @@ export function orderStatusTone(status: string) {
 
 export function formatDateTime(d: Date | string) {
   const date = typeof d === "string" ? new Date(d) : d;
-  const time = new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", {
+  const time = new Intl.DateTimeFormat("ar-SD-u-ca-gregory-nu-latn", {
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "Asia/Riyadh",
+    timeZone: "Africa/Khartoum",
   }).format(date);
   return `${formatDate(date)} — ${time}`;
 }
