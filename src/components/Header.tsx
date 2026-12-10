@@ -25,7 +25,7 @@ export default async function Header() {
       </a>
 
       <p className="bg-ink-950 px-3 py-1.5 text-center text-xs text-ink-100">
-        توصيل مجاني للطلبات فوق 200 ر.س · الدفع عند الاستلام متاح
+        توصيل مجاني للطلبات فوق 200 ج.س · الدفع عند الاستلام أو تحويل بنكي
       </p>
 
       <div className="container-page flex flex-wrap items-center gap-x-3 gap-y-3 py-3 lg:flex-nowrap lg:gap-6">
