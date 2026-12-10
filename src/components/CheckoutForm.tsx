@@ -5,9 +5,12 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Banknote, CreditCard, Info, LoaderCircle, Lock } from "lucide-react";
 import { api } from "@/lib/client";
 import { CITIES } from "@/lib/constants";
+import { PAY_METHODS, channelsFor, findChannel } from "@/lib/payments";
 
 type Defaults = { name: string; phone: string; city: string; district: string; street: string };
-type Errors = Partial<Record<keyof Defaults, string>>;
+type Errors = Partial<
+  Record<keyof Defaults | "paymentMethod" | "paymentChannel" | "paymentReference", string>
+>;
 
 const PHONE_RE = /^(?:\+?249|00249|0)?9\d{8}$/;
 
@@ -18,7 +21,13 @@ export default function CheckoutForm({
   defaults: Defaults;
   summary: ReactNode;
 }) {
-  const [values, setValues] = useState({ ...defaults, notes: "", paymentMethod: "cod" });
+  const [values, setValues] = useState({
+    ...defaults,
+    notes: "",
+    paymentMethod: "cod",
+    paymentChannel: "",
+    paymentReference: "",
+  });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +44,15 @@ export default function CheckoutForm({
     if (!values.city) next.city = "اختر المدينة من القائمة.";
     if (values.district.trim().length < 2) next.district = "اكتب اسم الحي.";
     if (values.street.trim().length < 4) next.street = "اكتب اسم الشارع ورقم المبنى.";
+    if (values.paymentMethod !== "cod") {
+      if (!values.paymentChannel) {
+        next.paymentChannel =
+          values.paymentMethod === "bank" ? "اختر البنك." : "اختر المحفظة.";
+      }
+      if (values.paymentReference.trim().length < 4) {
+        next.paymentReference = "اكتب رقم الحوالة أو رقم عملية التحويل.";
+      }
+    }
     return next;
   }
 
@@ -213,45 +231,128 @@ export default function CheckoutForm({
           <legend className="float-start mb-4 w-full text-lg font-bold text-ink-950 [font-family:var(--font-display)]">
             2. طريقة الدفع
           </legend>
-          <div className="clear-both grid gap-3 sm:grid-cols-2">
-            <label className="flex items-start gap-3 rounded-xl border-2 border-ink-900 bg-white p-4">
-              <input
-                type="radio"
-                name="paymentMethod"
-                value="cod"
-                checked={values.paymentMethod === "cod"}
-                onChange={() => set("paymentMethod")("cod")}
-                className="mt-1 size-4 accent-ink-900"
-              />
-              <span>
-                <span className="flex items-center gap-2 text-sm font-semibold text-ink-950">
-                  <Banknote size={18} aria-hidden="true" />
-                  الدفع عند الاستلام
-                </span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted">
-                  ادفع نقداً للمندوب عند تسليم طلبك. بدون رسوم إضافية.
-                </span>
-              </span>
-            </label>
-            <label className="flex items-start gap-3 rounded-xl border-2 border-ink-900 bg-white p-4">
-              <input
-                type="radio"
-                name="paymentMethod"
-                value="bankak"
-                checked={values.paymentMethod === "bankak"}
-                onChange={() => set("paymentMethod")("bankak")}
-                className="mt-1 size-4 accent-ink-900"
-              />
-              <span>
-                <span className="flex items-center gap-2 text-sm font-semibold text-ink-950">
-                  <CreditCard size={18} aria-hidden="true" />
-                  تحويل بنكي (بنكك)
-                </span>
-                <span className="mt-1 block text-xs leading-relaxed text-muted">
-                  حوّل المبلغ إلى حساب المتجر عبر تطبيق بنكك أو أي بنك سوداني، واكتب رقم الحوالة في ملاحظات الطلب. نؤكد الطلب بعد وصول التحويل.
-                </span>
-              </span>
-            </label>
+          <div className="clear-both space-y-3">
+            {PAY_METHODS.map((option) => (
+              <div key={option.value}>
+                <label
+                  className={`flex items-start gap-3 rounded-xl border-2 p-4 ${
+                    values.paymentMethod === option.value
+                      ? "border-ink-900 bg-white"
+                      : "border-line bg-white"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value={option.value}
+                    checked={values.paymentMethod === option.value}
+                    onChange={() => set("paymentMethod")(option.value)}
+                    className="mt-1 size-4 accent-ink-900"
+                  />
+                  <span>
+                    <span className="flex items-center gap-2 text-sm font-semibold text-ink-950">
+                      {option.value === "cod" ? (
+                        <Banknote size={18} aria-hidden="true" />
+                      ) : (
+                        <CreditCard size={18} aria-hidden="true" />
+                      )}
+                      {option.label}
+                    </span>
+                    <span className="mt-1 block text-xs leading-relaxed text-muted">
+                      {option.hint}
+                    </span>
+                  </span>
+                </label>
+
+                {values.paymentMethod === option.value && option.value !== "cod" && (
+                  <div className="mt-3 space-y-3 rounded-xl bg-paper/70 p-3.5">
+                    <div>
+                      <label htmlFor="co-channel" className="label">
+                        {option.value === "bank" ? "اختر البنك" : "اختر المحفظة"}
+                      </label>
+                      <select
+                        id="co-channel"
+                        name="paymentChannel"
+                        value={values.paymentChannel}
+                        onChange={(event) => set("paymentChannel")(event.target.value)}
+                        aria-invalid={Boolean(errors.paymentChannel)}
+                        className="field"
+                      >
+                        <option value="">— اختر —</option>
+                        {channelsFor(option.value === "bank" ? "bank" : "wallet").map((channel) => (
+                          <option key={channel.id} value={channel.id}>
+                            {channel.name}
+                          </option>
+                        ))}
+                      </select>
+                      {errors.paymentChannel && (
+                        <p className="field-error">{errors.paymentChannel}</p>
+                      )}
+                    </div>
+
+                    {values.paymentChannel && (
+                      <div className="rounded-lg border border-line bg-white p-3 text-xs leading-relaxed text-body">
+                        {(() => {
+                          const channel = findChannel(
+                            option.value === "bank" ? "bank" : "wallet",
+                            values.paymentChannel,
+                          );
+                          return (
+                            <>
+                              <p className="mb-1 font-bold text-ink-950">خطوات التحويل:</p>
+                              <ol className="list-decimal space-y-1 ps-4">
+                                <li>
+                                  حوّل مبلغ الطلب كما هو في ملخص الطلب
+                                  {channel?.account ? (
+                                    <>
+                                      {" "}
+                                      إلى حساب <b>{channel.accountName || "المتجر"}</b> رقم{" "}
+                                      <b dir="ltr">{channel.account}</b>
+                                    </>
+                                  ) : (
+                                    <> وتواصل معنا على واتساب لبيانات الحساب</>
+                                  )}
+                                  .
+                                </li>
+                                <li>احتفظ برقم الحوالة أو رسالة التأكيد من البنك.</li>
+                                <li>اكتب رقم الحوالة في الحقل تحت، ثم أكّد الطلب.</li>
+                                <li>نراجع التحويل ونؤكد طلبك، وتقدر تتابع الحالة من «طلباتي».</li>
+                              </ol>
+                              <p className="mt-2 text-muted">
+                                الطلب يفضل «بانتظار تأكيد التحويل» لحد ما نتأكد من وصول المبلغ، وتوصلك رسالة تأكيد في «طلباتي» بعد المراجعة.
+                              </p>
+                            </>
+                          );
+                        })()}
+                      </div>
+                    )}
+
+                    <div>
+                      <label htmlFor="co-ref" className="label">
+                        رقم الحوالة / رقم العملية
+                      </label>
+                      <input
+                        id="co-ref"
+                        name="paymentReference"
+                        dir="ltr"
+                        value={values.paymentReference}
+                        onChange={(event) => set("paymentReference")(event.target.value)}
+                        aria-invalid={Boolean(errors.paymentReference)}
+                        placeholder="مثال: 8842193"
+                        className="field text-end"
+                      />
+                      {errors.paymentReference ? (
+                        <p className="field-error">{errors.paymentReference}</p>
+                      ) : (
+                        <p className="mt-1.5 text-xs text-muted">
+                          موجود في رسالة التأكيد من البنك أو تطبيق المحفظة.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </fieldset>
       </div>
@@ -271,7 +372,7 @@ export default function CheckoutForm({
           </button>
           <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted">
             <Lock size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
-            لن يُخصم أي مبلغ الآن. يمكنك إلغاء الطلب مجاناً قبل شحنه.
+            لو الدفع كاش، لن يُخصم أي مبلغ الآن. يمكنك إلغاء الطلب مجاناً قبل شحنه.
           </p>
         </div>
       </aside>
