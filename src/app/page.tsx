@@ -8,8 +8,8 @@ import { getCategories, listProducts, type ProductCardData } from "@/lib/queries
 
 const BENEFITS = [
   { icon: Truck, title: "توصيل سريع", text: "منتجات إكسبرس تصلك في اليوم التالي" },
-  { icon: Banknote, title: "الدفع عند الاستلام", text: "ادفع نقداً لحظة تسليم طلبك" },
-  { icon: RotateCcw, title: "إرجاع خلال 15 يوماً", text: "للمنتجات غير المستخدمة بعبوتها" },
+  { icon: Banknote, title: "الدفع عند الاستلام أو تحويل بنكي", text: "ادفع نقداً لحظة التسليم أو حوّل عبر بنكك" },
+  { icon: RotateCcw, title: "إرجاع خلال 3 أيام", text: "للمنتجات غير المستخدمة بعبوتها" },
   { icon: ShieldCheck, title: "منتجات أصلية", text: "بضمان الوكيل أو ضمان المتجر" },
 ];
 
@@ -35,11 +35,11 @@ export default async function HomePage() {
 
   return (
     <div className="container-page space-y-10 py-4 sm:space-y-12 sm:py-6">
-      <h1 className="sr-only">قافلة — تسوّق الإلكترونيات والأزياء ومستلزمات المنزل</h1>
+      <h1 className="sr-only">متجر SD — تسوّق الإلكترونيات والأزياء ومستلزمات المنزل</h1>
 
       <HeroCarousel />
 
-      <section aria-label="مزايا التسوق من قافلة">
+      <section aria-label="مزايا التسوق من متجر SD">
         <ul className="card grid grid-cols-2 gap-x-3 gap-y-5 p-4 sm:p-5 lg:grid-cols-4">
           {BENEFITS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-start gap-3">
