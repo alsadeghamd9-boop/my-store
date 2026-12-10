@@ -16,17 +16,17 @@ export async function restoreStock(tx: Tx, orderId: number) {
 }
 
 export function newOrderNumber() {
-  return `QF-${randomInt(100_000_000, 1_000_000_000)}`;
+  return `SD-${randomInt(100_000_000, 1_000_000_000)}`;
 }
 
-/** Accepts 05XXXXXXXX, 5XXXXXXXX, +9665XXXXXXXX, 009665XXXXXXXX → "05XXXXXXXX". */
+/** Accepts 09XXXXXXXX, 9XXXXXXXX, +2499XXXXXXXX, 002499XXXXXXXX → "09XXXXXXXX". */
 export function normalizePhone(raw: string): string | null {
   let digits = raw.replace(/[\s\-()]/g, "");
   // Accept Arabic-Indic digits too.
   digits = digits.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
-  if (digits.startsWith("+966")) digits = `0${digits.slice(4)}`;
-  else if (digits.startsWith("00966")) digits = `0${digits.slice(5)}`;
-  else if (digits.startsWith("966")) digits = `0${digits.slice(3)}`;
-  else if (/^5\d{8}$/.test(digits)) digits = `0${digits}`;
-  return /^05\d{8}$/.test(digits) ? digits : null;
+  if (digits.startsWith("+249")) digits = `0${digits.slice(4)}`;
+  else if (digits.startsWith("00249")) digits = `0${digits.slice(5)}`;
+  else if (digits.startsWith("249")) digits = `0${digits.slice(3)}`;
+  else if (/^9\d{8}$/.test(digits)) digits = `0${digits}`;
+  return /^09\d{8}$/.test(digits) ? digits : null;
 }
