@@ -79,3 +79,31 @@ export function safeNext(value: unknown, fallback = "/") {
   if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return fallback;
   return value;
 }
+
+/* ------------------------------------------------------------------ *
+ * Helpers used by the JSON API routes.
+ * ------------------------------------------------------------------ */
+
+/** Cart/wishlist owner: the signed-in user, else the guest cookie. */
+export async function readSessionId(): Promise<string | null> {
+  const user = await getCurrentUser();
+  if (user) return `u:${user.id}`;
+  const guest = (await cookies()).get(CART_COOKIE)?.value;
+  return guest && /^[a-f0-9]{32}$/.test(guest) ? `g:${guest}` : null;
+}
+
+/** Same as readSessionId but creates a guest cookie when there is none. */
+export async function ensureSession(): Promise<{ id: string }> {
+  const existing = await readSessionId();
+  if (existing) return { id: existing };
+  const token = randomBytes(16).toString("hex");
+  (await cookies()).set(CART_COOKIE, token, await cookieOptions(SESSION_DAYS));
+  return { id: `g:${token}` };
+}
+
+/** Returns the signed-in admin, or null so the route can answer 401. */
+export async function requireAdmin() {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") return null;
+  return user;
+}
