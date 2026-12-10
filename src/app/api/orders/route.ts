@@ -1,15 +1,13 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { esc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { cartItems, orderItems, orders, products } from "@/db/schema";
 import { BAD_REQUEST, fail, ok, readJson, str } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { CITIES, shippingFor } from "@/lib/constants";
 import { newOrderNumber, normalizePhone } from "@/lib/orders";
+import { findChannel, isPayMethod, paymentNote } from "@/lib/payments";
 
 class CheckoutError extends Error {}
-
-/** Payment methods the store accepts today. */
-const PAYMENT_METHODS = ["cod", "bankak"];
 
 /** Place an order from the signed-in shopper's cart. */
 export async function POST(req: Request) {
@@ -25,7 +23,9 @@ export async function POST(req: Request) {
   const district = str(body.district, 80);
   const street = str(body.street, 160);
   const notes = str(body.notes, 300);
-  const paymentMethod = str(body.paymentMethod, 12);
+  const method = str(body.paymentMethod, 16);
+  const payChannelId = str(body.paymentChannel, 40);
+  const payReference = str(body.paymentReference, 60);
 
   const fields: Record<string, string> = {};
   if (name.length < 3) fields.name = "اكتب الاسم الكامل للمستلم.";
@@ -33,15 +33,21 @@ export async function POST(req: Request) {
   if (!CITIES.includes(city)) fields.city = "اختر المدينة من القائمة.";
   if (district.length < 2) fields.district = "اكتب اسم الحي.";
   if (street.length < 4) fields.street = "اكتب اسم الشارع ورقم المبنى.";
-  if (Object.keys(fields).length) return fail("راجع الحقول المشار إليها.", 422, { fields });
-  if (!PAYMENT_METHODS.includes(paymentMethod)) {
-    return fail("طريقة الدفع هذه غير متاحة حالياً.", 422);
+  if (!isPayMethod(method)) {
+    fields.paymentMethod = "اختر طريقة الدفع.";
   }
+  const channel = isPayMethod(method) ? findChannel(method, payChannelId) : null;
+  if (isPayMethod(method) && method !== "cod") {
+    if (!channel) fields.paymentChannel = "اختر البنك أو المحفظة.";
+    if (payReference.trim().length < 4) {
+      fields.paymentReference = "اكتب رقم الحوالة أو رقم عملية التحويل.";
+    }
+  }
+  if (Object.keys(fields).length) return fail("راجع الحقول المشار إليها.", 422, { fields });
 
   const ownerKey = `u:${user.id}`;
   try {
     const order = await db.transaction(async (tx) => {
-      // Lock the product rows so two shoppers can't buy the last unit at once.
       const lines = await tx
         .select({
           productId: products.id,
@@ -81,13 +87,15 @@ export async function POST(req: Request) {
           subtotal,
           shippingFee,
           total: subtotal + shippingFee,
-          paymentMethod,
+          paymentMethod: method,
           shipName: name,
           shipPhone: phone!,
           shipCity: city,
           shipDistrict: district,
           shipStreet: street,
-          notes,
+          notes: notes
+            ? `${paymentNote(method as "cod" | "bank" | "wallet", channel, payReference)} — ${notes}`
+            : paymentNote(method as "cod" | "bank" | "wallet", channel, payReference),
         })
         .returning({ id: orders.id, number: orders.number });
 
