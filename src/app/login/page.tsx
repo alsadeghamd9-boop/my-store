@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: Props) {
           <AuthForm mode="login" next={next} />
         </div>
         <p className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">
-          جديد في قافلة؟{" "}
+          جديد في متجر SD؟{" "}
           <Link
             href={`/register${next !== "/" ? `?next=${encodeURIComponent(next)}` : ""}`}
             className="rounded font-semibold text-ink-700 underline hover:text-ink-950"
