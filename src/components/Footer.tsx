@@ -93,7 +93,7 @@ export default async function Footer() {
       </div>
 
       <p className="border-t border-white/10 px-3 py-4 text-center text-xs">
-        © {new Date().getFullYear()} قافلة. الأسعار بالريال السعودي وتشمل ضريبة القيمة المضافة.
+        © {new Date().getFullYear()} متجر SD. الأسعار بالجنيه السوداني وتشمل ضريبة القيمة المضافة.
       </p>
     </footer>
   );
