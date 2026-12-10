@@ -9,7 +9,7 @@ import { CITIES } from "@/lib/constants";
 type Defaults = { name: string; phone: string; city: string; district: string; street: string };
 type Errors = Partial<Record<keyof Defaults, string>>;
 
-const PHONE_RE = /^(?:\+?966|00966|0)?5\d{8}$/;
+const PHONE_RE = /^(?:\+?249|00249|0)?9\d{8}$/;
 
 export default function CheckoutForm({
   defaults,
@@ -18,7 +18,7 @@ export default function CheckoutForm({
   defaults: Defaults;
   summary: ReactNode;
 }) {
-  const [values, setValues] = useState({ ...defaults, notes: "" });
+  const [values, setValues] = useState({ ...defaults, notes: "", paymentMethod: "cod" });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,7 +31,7 @@ export default function CheckoutForm({
     const next: Errors = {};
     if (values.name.trim().length < 3) next.name = "اكتب الاسم الكامل للمستلم.";
     if (!PHONE_RE.test(values.phone.replace(/[\s\-()]/g, "")))
-      next.phone = "اكتب رقم جوال سعودي صحيح، مثل 0512345678.";
+      next.phone = "اكتب رقم جوال سوداني صحيح، مثل 0912345678.";
     if (!values.city) next.city = "اختر المدينة من القائمة.";
     if (values.district.trim().length < 2) next.district = "اكتب اسم الحي.";
     if (values.street.trim().length < 4) next.street = "اكتب اسم الشارع ورقم المبنى.";
@@ -56,7 +56,6 @@ export default function CheckoutForm({
     setBusy(true);
     const res = await api<{ id: number }>("/api/orders", "POST", {
       ...values,
-      paymentMethod: "cod",
     });
     if (!res.ok) {
       setBusy(false);
@@ -142,7 +141,7 @@ export default function CheckoutForm({
                 inputMode="tel"
                 dir="ltr"
                 autoComplete="tel"
-                placeholder="05XXXXXXXX"
+                placeholder="09XXXXXXXX"
                 value={values.phone}
                 onChange={(e) => set("phone")(e.target.value)}
                 aria-invalid={Boolean(errors.phone)}
@@ -185,11 +184,11 @@ export default function CheckoutForm({
                 </p>
               )}
             </div>
-            {text("district", "الحي", { placeholder: "مثال: حي الملقا" })}
+            {text("district", "الحي", { placeholder: "مثال: الرياض" })}
             <div className="sm:col-span-2">
               {text("street", "الشارع ورقم المبنى", {
                 autoComplete: "street-address",
-                placeholder: "مثال: شارع أنس بن مالك، مبنى 12، شقة 4",
+                placeholder: "مثال: شارع 15، مبنى 12، الطابق الثاني",
               })}
             </div>
             <div className="sm:col-span-2">
@@ -220,7 +219,8 @@ export default function CheckoutForm({
                 type="radio"
                 name="paymentMethod"
                 value="cod"
-                defaultChecked
+                checked={values.paymentMethod === "cod"}
+                onChange={() => set("paymentMethod")("cod")}
                 className="mt-1 size-4 accent-ink-900"
               />
               <span>
@@ -233,24 +233,22 @@ export default function CheckoutForm({
                 </span>
               </span>
             </label>
-            <label className="flex cursor-not-allowed items-start gap-3 rounded-xl border border-line bg-paper/60 p-4">
+            <label className="flex items-start gap-3 rounded-xl border-2 border-ink-900 bg-white p-4">
               <input
                 type="radio"
                 name="paymentMethod"
-                value="card"
-                disabled
-                className="mt-1 size-4"
+                value="bankak"
+                checked={values.paymentMethod === "bankak"}
+                onChange={() => set("paymentMethod")("bankak")}
+                className="mt-1 size-4 accent-ink-900"
               />
               <span>
-                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-muted">
+                <span className="flex items-center gap-2 text-sm font-semibold text-ink-950">
                   <CreditCard size={18} aria-hidden="true" />
-                  بطاقة مدى أو ائتمانية
-                  <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] text-ink-900">
-                    قريباً
-                  </span>
+                  تحويل بنكي (بنكك)
                 </span>
                 <span className="mt-1 block text-xs leading-relaxed text-muted">
-                  الدفع الإلكتروني غير مفعّل بعد في هذا المتجر.
+                  حوّل المبلغ إلى حساب المتجر عبر تطبيق بنكك أو أي بنك سوداني، واكتب رقم الحوالة في ملاحظات الطلب. نؤكد الطلب بعد وصول التحويل.
                 </span>
               </span>
             </label>
