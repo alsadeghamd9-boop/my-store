@@ -8,6 +8,9 @@ import { newOrderNumber, normalizePhone } from "@/lib/orders";
 
 class CheckoutError extends Error {}
 
+/** Payment methods the store accepts today. */
+const PAYMENT_METHODS = ["cod", "bankak"];
+
 /** Place an order from the signed-in shopper's cart. */
 export async function POST(req: Request) {
   const body = await readJson(req);
@@ -26,12 +29,14 @@ export async function POST(req: Request) {
 
   const fields: Record<string, string> = {};
   if (name.length < 3) fields.name = "اكتب الاسم الكامل للمستلم.";
-  if (!phone) fields.phone = "اكتب رقم جوال سعودي صحيح، مثل 0512345678.";
+  if (!phone) fields.phone = "اكتب رقم جوال سوداني صحيح، مثل 0912345678.";
   if (!CITIES.includes(city)) fields.city = "اختر المدينة من القائمة.";
   if (district.length < 2) fields.district = "اكتب اسم الحي.";
   if (street.length < 4) fields.street = "اكتب اسم الشارع ورقم المبنى.";
   if (Object.keys(fields).length) return fail("راجع الحقول المشار إليها.", 422, { fields });
-  if (paymentMethod !== "cod") return fail("طريقة الدفع هذه غير متاحة حالياً.", 422);
+  if (!PAYMENT_METHODS.includes(paymentMethod)) {
+    return fail("طريقة الدفع هذه غير متاحة حالياً.", 422);
+  }
 
   const ownerKey = `u:${user.id}`;
   try {
@@ -76,7 +81,7 @@ export async function POST(req: Request) {
           subtotal,
           shippingFee,
           total: subtotal + shippingFee,
-          paymentMethod: "cod",
+          paymentMethod,
           shipName: name,
           shipPhone: phone!,
           shipCity: city,
