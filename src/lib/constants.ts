@@ -1,4 +1,4 @@
-export const STORE_NAME = "قافلة";
+export const STORE_NAME = "متجر SD";
 export const CURRENCY = "ج.س";
 
 /** All money values are integers in piasters (1 SDG = 100). */
