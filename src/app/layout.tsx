@@ -15,11 +15,11 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: {
-    default: "قافلة — كل ما تحتاجه يصل إلى بابك",
-    template: "%s | قافلة",
+    default: "متجر SD — كل ما تحتاجه يصل إلى بابك",
+    template: "%s | متجر SD",
   },
   description:
-    "متجر قافلة الإلكتروني: إلكترونيات، جوالات، أزياء، مستلزمات المنزل والمزيد، مع توصيل سريع ودفع عند الاستلام.",
+    "متجر SD الإلكتروني: إلكترونيات، جوالات، أزياء، مستلزمات المنزل والمزيد، مع توصيل سريع ودفع عند الاستلام.",
 };
 
 export const viewport: Viewport = {
