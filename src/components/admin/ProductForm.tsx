@@ -158,7 +158,7 @@ export default function ProductForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="pf-price" className="label">
-              السعر (ر.س)
+              السعر (ج.س)
             </label>
             <input
               id="pf-price"
