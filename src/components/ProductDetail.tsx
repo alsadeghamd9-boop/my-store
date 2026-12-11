@@ -14,6 +14,7 @@ import {
   ShieldIcon,
   TruckIcon,
 } from "@/components/icons";
+import { CURRENCY, FREE_SHIPPING_THRESHOLD } from "@/lib/constants";
 import { discountPercent, formatPrice } from "@/lib/format";
 
 export interface DetailProduct {
@@ -201,7 +202,7 @@ export default function ProductDetail({ product }: { product: DetailProduct }) {
 
         <p className="mt-3 flex items-center gap-1.5 text-sm font-bold text-slate-700">
           <TruckIcon width={16} height={16} className="text-gold-600" />
-          توصيل مجاني للطلبات فوق 300 ر.س
+          توصيل مجاني للطلبات فوق {FREE_SHIPPING_THRESHOLD / 100} {CURRENCY}
         </p>
         <p className="mt-1 text-xs text-slate-500">
           وصل خلال <span className="font-bold text-ink-900">{deliveryText}</span> إذا طلبت الآن
@@ -288,7 +289,7 @@ export default function ProductDetail({ product }: { product: DetailProduct }) {
             إرجاع مجاني خلال 15 يومًا
           </p>
           <p>
-            يُشحن ويُباع بواسطة: <span className="font-bold text-ink-900">سوق.سا</span>
+            يُشحن ويُباع بواسطة: <span className="font-bold text-ink-900">متجر SD</span>
           </p>
         </div>
       </aside>
