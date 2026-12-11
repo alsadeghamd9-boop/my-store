@@ -6,7 +6,7 @@ import { Check, ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from "
 import ProductCard from "@/components/ProductCard";
 import SortSelect from "@/components/SortSelect";
 import Stars from "@/components/Stars";
-import { isSortKey, type SortKey } from "@/lib/constants";
+import { CURRENCY, isSortKey, type SortKey } from "@/lib/constants";
 import { itemsLabel } from "@/lib/format";
 import { getCategories, listProducts } from "@/lib/queries";
 
@@ -14,7 +14,7 @@ type SP = Record<string, string | string[] | undefined>;
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-/** Whole-riyal price filter value from the URL. */
+/** Whole-pound price filter value from the URL. */
 function riyals(v: string) {
   if (v.trim() === "") return undefined;
   const n = Number(v);
@@ -134,10 +134,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (min != null || max != null) {
     const label =
       min != null && max != null
-        ? `${min} – ${max} ر.س`
+        ? `${min} – ${max} ${CURRENCY}`
         : min != null
-          ? `من ${min} ر.س`
-          : `حتى ${max} ر.س`;
+          ? `من ${min} ${CURRENCY}`
+          : `حتى ${max} ${CURRENCY}`;
     chips.push({ label, href: href({ min: undefined, max: undefined }) });
   }
   if (rating) chips.push({ label: `${rating} نجوم فأكثر`, href: href({ rating: undefined }) });
@@ -165,7 +165,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </section>
 
       <section>
-        <h3 className="mb-2 text-sm font-bold text-ink-950">السعر (ر.س)</h3>
+        <h3 className="mb-2 text-sm font-bold text-ink-950">السعر ({CURRENCY})</h3>
         <form key={`${min ?? ""}-${max ?? ""}`} action="/search" className="flex items-end gap-2">
           {Object.entries(current)
             .filter(([k]) => k !== "min" && k !== "max")
